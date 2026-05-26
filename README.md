@@ -1,4 +1,4 @@
-  # ShiftSentinel
+# ShiftSentinel
 ### Prescriptive Maintenance for CNC Machining Centers
 *End-to-end ML Industrial Portfolio Project | From sensor signal to Telegram action*
 
@@ -41,16 +41,22 @@
         ┌────────────────▼──────────────────────────┐
         │  LAYER 4 — Prescriptive Engine (DQN)      │
         │  Deep Q-Network learns maintenance policy │
-        │  Actions: IGNORE / MONITOR / INSPECT /    │
-        │           REPLACE                         │
-        │  Reward: minimize(downtime cost)          │
-        │  + ROI calculation per action             │
+        │  Computes 30-day downtime cost per action │
+        └────────────────┬──────────────────────────┘
+                         │
+        ┌────────────────▼──────────────────────────┐
+        │  COMPOSITE RISK SIGNAL (CR)               │
+        │  CR = 40% Failure + 40% Anomaly           │
+        │        + 20% Wear                         │
+        │  Single unified score 0–100%              │
+        │  Drives alerts, actions, and all display  │
         └────────────────┬──────────────────────────┘
                          │
         ┌────────────────▼──────────────────────────┐
         │         TELEGRAM BOT                      │
-        │  Real-time alerts + Interactive commands  │
-        │  Scheduled reports (06:00 / 14:00 / 22:00)│
+        │  Button-first UX — no typing needed       │
+        │  Real-time alerts + scheduled reports     │
+        │  Action plan: INSPECT / REPLACE / MONITOR │
         └───────────────────────────────────────────┘
 ```
 
@@ -64,7 +70,8 @@
 | Anomaly Detection | **Ensemble: IF + LSTM-AE + Z-Score** | Isolation Forest handles global density; LSTM-AE captures temporal drift patterns; Z-Score provides interpretable per-parameter attribution. 2-of-3 voting reduces false alarm rate. |
 | Failure Probability | **XGBoost + Platt Scaling + SHAP** | Handles imbalanced classes natively (scale_pos_weight); calibrated probabilities (not just scores); SHAP gives feature-level attribution for reporting |
 | RUL | **Weibull Survival Analysis** | Industry standard (GE, Siemens, aerospace); shape parameter k>1 confirms wear-out failure mode for CNC; provides CI not just point estimate |
-| Prescriptive | **Deep Q-Network (DQN)** | Learns optimal maintenance policy from cost interactions; adapts to each machine's degradation profile; discovers non-obvious policies vs hardcoded rules |
+| Prescriptive | **Deep Q-Network (DQN)** | Learns optimal maintenance policy from cost interactions; computes 30-day downtime cost exposure per action |
+| Unified Signal | **Composite Risk (CR)** | Combines all 3 model outputs into one operator-facing score; eliminates contradiction between layers; drives alerts, Action Plan, and all bot displays |
 
 ---
 
@@ -131,21 +138,22 @@ python main.py --test
 
 ---
 
-## Bot Commands
+## Bot Interface
 
-| Command | Description |
-|---------|-------------|
-| `/start` | Welcome message + command list |
-| `/status` | Fleet overview — all machines health |
-| `/status CNC-01` | Detailed single machine view |
-| `/prob CNC-01` | Per-parameter failure probability (ASCII bars) |
-| `/parametros CNC-01` | Latest sensor readings |
-| `/tendencia CNC-01` | 24h health score ASCII trend chart |
-| `/acciones` | Active prescriptive plan (urgency + cost) |
-| `/pareto` | Machines ranked by 30-day downtime exposure |
-| `/log_falla` | Wizard to register a fault event manually |
-| `/reporte` | Generate on-demand shift report |
-| `/ayuda` | Full command reference |
+The bot uses a **persistent keyboard** — no typing needed. Every button shows live risk icons (🔴🟡🟢) next to each machine.
+
+| Button | What it shows |
+|--------|---------------|
+| 🏭 **Fleet Status** | Risk Score for all 3 machines + Failure / Anomaly / Wear split |
+| ⚠️ **Actions** | What to do right now — INSPECT / REPLACE / MONITOR per machine |
+| 📊 **Risk Breakdown** | Component bars (40% Failure · 40% Anomaly · 20% Wear) + top contributing sensors |
+| 📈 **CR Trend** | ASCII chart of Risk Score over last 30 readings with timestamps |
+| 🔬 **Parameters** | Raw sensor values + cumulative wear % at current cycle |
+| 📋 **Report** | On-demand shift summary with pending actions and cost exposure |
+| ⚙️ **CR Ranking** | Machines ranked highest risk first |
+| ❓ **Help** | Plain-English explanation of every number and button |
+
+> Typed commands (`/status`, `/prob`, `/acciones`, etc.) still work for power users.
 
 ---
 
@@ -153,31 +161,31 @@ python main.py --test
 
 ```
 06:00 every day
-  🏭 Morning Report — Health overview for all machines
-  Pending actions count + 30-day cost exposure
+  🏭 Morning Report — Risk overview for all machines
+  Pending actions count + downtime cost if ignored (30d)
 
 14:00 / 22:00
-  🔄 Shift Change Report — Anomalies in shift + priority action
+  🔄 Shift Change Report — Anomalies in shift + top priority action
 
 Real-time (any time)
-  🚨 Anomaly Alert — Triggered when ensemble detects anomaly
-  🔴 Critical Health — Triggered when health score drops below 40
+  🔴 Risk Alert — Triggered when CR > 65%
+  Max 1 alert per machine per 15 minutes
+  Actions button stays active for the full cooldown window
 ```
 
-### Sample Anomaly Alert
+### Sample Risk Alert
 ```
-🚨 ANOMALY DETECTED — CNC-03
+🔴 RISK ALERT — CNC-03
 Cycle #1,247 | 06:23 AM
+Risk: 72%
 
-🔴 Vibration: 91% prob failure
-🔴 Cut Force: 88% prob failure
-🔴 Dim Dev: 84% prob failure
-🟡 Spndl Temp: 67% prob failure
-
-Health Score: 31.7 → CRITICAL
+🔴 Vibration: 91% failure risk
+🔴 Cut Force: 88% failure risk
+🔴 Dim Deviation: 84% failure risk
+🟡 Spindle Temp: 67% failure risk
 
 🔧 Action: REPLACE — Before next shift
-💸 Cost if ignored 30d: $18,768
+💸 Downtime cost if ignored (30d): $18,768
 ```
 
 ---
@@ -189,18 +197,18 @@ ShiftSentinel/
 ├── data/
 │   └── historical/               # CNC fleet historical dataset (6,000 cycles)
 ├── src/
-│   ├── stream/
+│   ├── simulator/
 │   │   └── cnc_generator.py      # CNC cycle stream handler (3 machines, 6 channels)
 │   ├── models/
 │   │   ├── health_index.py       # VAE → health score 0-100
 │   │   ├── anomaly.py            # Ensemble: IF + LSTM-AE + Z-Score
 │   │   ├── failure_prob.py       # XGBoost + SHAP failure probability
 │   │   ├── survival.py           # Weibull RUL survival analysis
-│   │   └── prescriptive.py       # DQN prescriptive engine + ROI
+│   │   └── prescriptive.py       # DQN prescriptive engine + cost calculation
 │   ├── bot/
 │   │   ├── alerts.py             # Message formatters (Telegram MarkdownV2)
-│   │   ├── commands.py           # /command handlers
-│   │   └── scheduler.py          # APScheduler + bot application
+│   │   ├── commands.py           # Button handlers + keyboard UX
+│   │   └── scheduler.py          # ML pipeline + PTB JobQueue + streaming
 │   └── utils/
 │       ├── config.py             # YAML config + .env loader
 │       └── logger.py             # Rotating file logger
@@ -246,13 +254,13 @@ ShiftSentinel/
 | Without ShiftSentinel | With ShiftSentinel |
 |----------------------|--------------------|
 | Reactive maintenance | Prescriptive 30-day plan |
-| Failure detected after it happens | Anomaly detected at 6.8% cycle rate |
-| $6,800 average failure cost | $200-1,500 preventive intervention |
+| Failure detected after it happens | Risk alert at CR > 65% |
+| $6,800 average failure cost | $200–1,500 preventive intervention |
 | Unknown remaining useful life | RUL estimate with 90% CI |
-| Manual operator judgment | DQN-optimized maintenance policy |
+| Manual operator judgment | CR-threshold action plan (INSPECT / REPLACE / MONITOR) |
 
 **30-day cost exposure per critical machine: $8,400–$18,768**  
-**ROI of recommended actions: typically 200-400%**
+**ROI of recommended actions: typically 200–400%**
 
 ---
 
@@ -264,7 +272,7 @@ Each notebook explains the technical decisions as if this were a real industrial
 2. **02_VAE_health_index** — Trains VAE, visualizes latent space, explains reconstruction error as health metric
 3. **03_anomaly_detection** — Compares IF vs LSTM-AE vs Z-Score; shows ensemble advantage
 4. **04_failure_probability** — XGBoost training, calibration curve, SHAP force plots per sensor
-5. **05_prescriptive_engine** — DQN training curves, policy analysis, ROI sensitivity
+5. **05_prescriptive_engine** — DQN training curves, policy analysis, cost sensitivity
 
 ---
 
@@ -274,10 +282,10 @@ Built as a portfolio demonstration of end-to-end ML engineering for industrial a
 - Multi-sensor industrial time-series processing (6 channels, 3 machines)
 - Multi-layer ML pipeline (unsupervised + supervised + RL)
 - Survival analysis (industry-standard RUL estimation)
-- Production-ready bot with scheduled reports and real-time alerts
-- All thresholds percentile-relative for dataset-agnostic operation
+- Composite Risk signal unifying all model outputs into one operator-facing score
+- Production-ready Telegram bot with button-first UX, scheduled reports, and real-time alerts
 
-**Stack:** Python · PyTorch · XGBoost · SHAP · Lifelines · python-telegram-bot v20 · APScheduler
+**Stack:** Python · PyTorch · XGBoost · SHAP · Lifelines · python-telegram-bot v22 · PTB JobQueue
 
 ---
 
