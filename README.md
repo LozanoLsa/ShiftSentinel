@@ -1,10 +1,56 @@
 # ShiftSentinel
-### Prescriptive Maintenance for CNC Machining Centers
-*End-to-end ML + RL Industrial Portfolio | Unsupervised · Supervised · Reinforcement Learning → Telegram Bot*
+### Intelligent Andon System + Prescriptive Maintenance
+*What happens when you combine ML · Reinforcement Learning · Real-time Alerting into one industrial pipeline*
 
 ---
 
-## Architecture Overview
+## The Idea
+
+Most ML repositories show you a model trained on a dataset.  
+A regression. A classifier. A confusion matrix. End of story.
+
+**ShiftSentinel asks a different question:**
+
+> *What does it look like when you chain all of it together — unsupervised learning, supervised learning, reinforcement learning, survival analysis — and connect the output to a real operator's phone?*
+
+The answer is this: an **intelligent Andon system** with prescriptive maintenance.
+
+### What is Andon?
+
+Andon is a core concept from Toyota's production system — a signal that alerts workers the moment something goes wrong on the line. Traditionally it's a light, a cord, a buzzer. A human detects the problem and triggers it.
+
+**ShiftSentinel automates the entire chain:**
+
+```
+Traditional Andon:   Human notices problem → pulls cord → light turns on
+
+ShiftSentinel:       Sensor data → 5 ML/RL models → Telegram alert
+                     "CNC-03 · Risk 72% · INSPECT within 24h · $18,700 if ignored"
+```
+
+No one has to notice anything. No one has to be on the floor.  
+The system detects, classifies, prioritizes, and tells you exactly what to do — with the cost of doing nothing included.
+
+---
+
+## Why This Project Exists
+
+The gap between a data science exercise and an industrial AI system is not the algorithm.  
+It's the **integration**.
+
+Anyone can train an XGBoost model on a CSV. The interesting problem is:
+
+- How do you combine 5 different ML paradigms so they don't contradict each other?
+- How do you turn a floating-point prediction into a decision a factory operator can act on?
+- How do you make the system push information to the human — not the other way around?
+- What does Reinforcement Learning actually look like when applied to a real maintenance problem?
+
+This project is a working answer to those questions.  
+It's a proof of concept — but everything here is grounded in how these systems actually work in industry.
+
+---
+
+## What the Pipeline Does
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -13,167 +59,87 @@
 │    vibration · temp · deviation · force · current · energy      │
 └────────────────────────┬────────────────────────────────────────┘
                          │
-        ┌────────────────▼────────────────┐
-        │  LAYER 1 — Health Index (VAE)   │
-        │  Variational Autoencoder        │
-        │  Reconstruction error → 0-100   │
-        │  🟢 Healthy ≥70  🟡 Monitor 40-69  🔴 Critical <40  │
-        └────────────────┬────────────────┘
+        ┌────────────────▼────────────────────────────┐
+        │  LAYER 1 — Health Index                     │
+        │  Variational Autoencoder (Unsupervised)     │
+        │  Learns what "normal" looks like            │
+        │  Reconstruction error → Health 0-100        │
+        └────────────────┬────────────────────────────┘
                          │
-        ┌────────────────▼──────────────────────────┐
-        │  LAYER 2 — Anomaly Detection (Ensemble)   │
-        │  Isolation Forest + LSTM-AE + Z-Score     │
-        │  2-of-3 vote → is_anomaly + contributions │
-        └────────────────┬──────────────────────────┘
+        ┌────────────────▼────────────────────────────┐
+        │  LAYER 2 — Anomaly Detection                │
+        │  Ensemble: Isolation Forest + LSTM-AE       │
+        │             + Z-Score (Unsupervised)        │
+        │  2-of-3 vote → anomaly + which sensors      │
+        └────────────────┬────────────────────────────┘
                          │
-        ┌────────────────▼──────────────────────────┐
-        │  LAYER 3 — Failure Probability            │
-        │  XGBoost (calibrated) + SHAP attribution  │
-        │  P(failure) per sensor [0-1]              │
-        └────────────────┬──────────────────────────┘
+        ┌────────────────▼────────────────────────────┐
+        │  LAYER 3 — Failure Probability              │
+        │  XGBoost + Platt Scaling + SHAP (Supervised)│
+        │  P(failure) per sensor — fully explainable  │
+        └────────────────┬────────────────────────────┘
                          │
-        ┌────────────────▼──────────────────────────┐
-        │  LAYER 3.5 — Remaining Useful Life        │
-        │  Weibull Survival Analysis                │
-        │  RUL estimate + 90% confidence interval   │
-        └────────────────┬──────────────────────────┘
+        ┌────────────────▼────────────────────────────┐
+        │  LAYER 3.5 — Remaining Useful Life          │
+        │  Weibull Survival Analysis                  │
+        │  How many cycles until failure (+ 90% CI)  │
+        └────────────────┬────────────────────────────┘
                          │
-        ┌────────────────▼──────────────────────────┐
-        │  LAYER 4 — Prescriptive Engine (DQN)      │
-        │  Deep Q-Network learns maintenance policy │
-        │  Computes 30-day downtime cost per action │
-        └────────────────┬──────────────────────────┘
+        ┌────────────────▼────────────────────────────┐
+        │  LAYER 4 — Prescriptive Engine              │
+        │  Deep Q-Network (Reinforcement Learning)    │
+        │  Agent learns cost-optimal maintenance      │
+        │  policy — no hand-coded rules               │
+        │  Computes 30-day downtime cost per action   │
+        └────────────────┬────────────────────────────┘
                          │
-        ┌────────────────▼──────────────────────────┐
-        │  COMPOSITE RISK SIGNAL (CR)               │
-        │  CR = 40% Failure + 40% Anomaly           │
-        │        + 20% Wear                         │
-        │  Single unified score 0–100%              │
-        │  Drives alerts, actions, and all display  │
-        └────────────────┬──────────────────────────┘
+        ┌────────────────▼────────────────────────────┐
+        │  COMPOSITE RISK SIGNAL (CR)                 │
+        │  CR = 40% Failure + 40% Anomaly + 20% Wear  │
+        │  Unifies all model outputs — one number     │
+        │  No contradictions between layers           │
+        └────────────────┬────────────────────────────┘
                          │
-        ┌────────────────▼──────────────────────────┐
-        │         TELEGRAM BOT                      │
-        │  Button-first UX — no typing needed       │
-        │  Real-time alerts + scheduled reports     │
-        │  Action plan: INSPECT / REPLACE / MONITOR │
-        └───────────────────────────────────────────┘
+        ┌────────────────▼────────────────────────────┐
+        │  TELEGRAM BOT — Intelligent Andon           │
+        │  Real-time risk alerts to operator's phone  │
+        │  Button-first UX — no commands to memorize  │
+        │  Scheduled shift reports (06:00/14:00/22:00)│
+        │  Action plan: INSPECT · REPLACE · MONITOR  │
+        └─────────────────────────────────────────────┘
 ```
 
 ---
 
-## ML Models — Technical Decisions
+## The Three Paradigms Combined
 
-| Layer | Algorithm | Why this over alternatives |
-|-------|-----------|----------------------------|
-| Health Index | **Variational Autoencoder** | Captures non-linear degradation; latent space = mechanical health; uncertainty quantification via μ±σ. PCA is linear and misses interaction effects. |
-| Anomaly Detection | **Ensemble: IF + LSTM-AE + Z-Score** | Isolation Forest handles global density; LSTM-AE captures temporal drift patterns; Z-Score provides interpretable per-parameter attribution. 2-of-3 voting reduces false alarm rate. |
-| Failure Probability | **XGBoost + Platt Scaling + SHAP** | Handles imbalanced classes natively (scale_pos_weight); calibrated probabilities (not just scores); SHAP gives feature-level attribution for reporting |
-| RUL | **Weibull Survival Analysis** | Industry standard (GE, Siemens, aerospace); shape parameter k>1 confirms wear-out failure mode for CNC; provides CI not just point estimate |
-| Prescriptive **(RL)** | **Deep Q-Network (DQN)** | Reinforcement Learning agent trained on simulated maintenance episodes. Learns cost-optimal policy (IGNORE / MONITOR / INSPECT / REPLACE) without hand-coded rules. Reward = avoided downtime cost. Computes 30-day exposure per action. |
-| Unified Signal | **Composite Risk (CR)** | Combines all 3 model outputs into one operator-facing score; eliminates contradiction between layers; drives alerts, Action Plan, and all bot displays |
+Most ML projects use one. This one uses three — connected in sequence.
 
----
+| Paradigm | Models Used | What it contributes |
+|---|---|---|
+| **Unsupervised** | VAE + Isolation Forest + LSTM-AE + Z-Score | Learns normality without labels. Detects deviation and which sensors are responsible. |
+| **Supervised** | XGBoost + Platt Scaling + SHAP | Calibrated failure probability per sensor. Fully explainable — operator sees exactly why the alert fired. |
+| **Reinforcement Learning** | Deep Q-Network (DQN) | Agent trained on simulated maintenance episodes. Learns when to IGNORE vs MONITOR vs INSPECT vs REPLACE by maximizing long-term reward (avoided downtime cost). No hand-coded thresholds. |
 
-## Dataset
-
-**Source:** Operational data from a CNC machining center production floor  
-**Scope:** 6,000 production cycles · 3 machines · 6 sensor channels · 8% observed anomaly rate
-
-**Fleet configuration:**
-- **CNC-01** — Low degradation profile (stable operating conditions)
-- **CNC-02** — Moderate degradation (mid-life wear indicators present)
-- **CNC-03** — Accelerated wear (high-utilization unit, component replacement pending)
-
-**Sensor channels per cycle:**  
-vibration (mm/s) · spindle temperature (°C) · dimensional deviation (μm) · cutting force (N) · servo current (A) · energy consumption (kWh)
+Plus **Weibull survival analysis** — the industry standard for RUL estimation used in aerospace, automotive, and industrial equipment.
 
 ---
 
-## Quick Start
+## From Model Output to Phone Notification
 
-### 1. Install dependencies
+The notebooks cover each model in depth.  
+What makes this project different is what happens *after* the models run.
 
-```bash
-pip install -r requirements.txt
-```
-
-### 2. Configure Telegram Bot
-
-**Step 1:** Open Telegram and search for `@BotFather`  
-**Step 2:** Send `/newbot` and follow the prompts  
-**Step 3:** Copy the bot token  
-**Step 4:** Get your chat ID by sending a message to `@userinfobot`
-
-```bash
-cp .env.example .env
-# Edit .env and add:
-# TELEGRAM_TOKEN=your_bot_token_here
-# TELEGRAM_CHAT_ID=your_chat_id_here
-```
-
-### 3. Generate data and train models
-
-```bash
-python main.py --train
-```
-
-This runs ~5 minutes and trains all 5 models sequentially.
-
-### 4. Run the bot
-
-```bash
-# Normal mode (real-time speed: 60 cycles/hour)
-python main.py
-
-# Demo mode (x10 speed — see the bot in action immediately)
-python main.py --demo
-```
-
-### 5. Smoke test (no Telegram needed)
-
-```bash
-python main.py --test
-```
-
----
-
-## Bot Interface
-
-The bot uses a **persistent keyboard** — no typing needed. Every button shows live risk icons (🔴🟡🟢) next to each machine.
-
-| Button | What it shows |
-|--------|---------------|
-| 🏭 **Fleet Status** | Risk Score for all 3 machines + Failure / Anomaly / Wear split |
-| ⚠️ **Actions** | What to do right now — INSPECT / REPLACE / MONITOR per machine |
-| 📊 **Risk Breakdown** | Component bars (40% Failure · 40% Anomaly · 20% Wear) + top contributing sensors |
-| 📈 **CR Trend** | ASCII chart of Risk Score over last 30 readings with timestamps |
-| 🔬 **Parameters** | Raw sensor values + cumulative wear % at current cycle |
-| 📋 **Report** | On-demand shift summary with pending actions and cost exposure |
-| ⚙️ **CR Ranking** | Machines ranked highest risk first |
-| ❓ **Help** | Plain-English explanation of every number and button |
-
-> Typed commands (`/status`, `/prob`, `/acciones`, etc.) still work for power users.
-
----
-
-## Automated Alerts
+Every sensor cycle goes through the full pipeline and produces one number: **Composite Risk (CR)**.
 
 ```
-06:00 every day
-  🏭 Morning Report — Risk overview for all machines
-  Pending actions count + downtime cost if ignored (30d)
-
-14:00 / 22:00
-  🔄 Shift Change Report — Anomalies in shift + top priority action
-
-Real-time (any time)
-  🔴 Risk Alert — Triggered when CR > 65%
-  Max 1 alert per machine per 15 minutes
-  Actions button stays active for the full cooldown window
+CR = 40% × Failure Probability
+   + 40% × Anomaly Score
+   + 20% × Machine Wear
 ```
 
-### Sample Risk Alert
+When CR crosses 65%, the operator's Telegram receives:
+
 ```
 🔴 RISK ALERT — CNC-03
 Cycle #1,247 | 06:23 AM
@@ -188,110 +154,172 @@ Risk: 72%
 💸 Downtime cost if ignored (30d): $18,768
 ```
 
+Not a dashboard they have to open.  
+Not a log they have to check.  
+A message, on their phone, telling them what to do and what it costs to ignore it.
+
+---
+
+## ML Models — Technical Decisions
+
+| Layer | Algorithm | Why this over alternatives |
+|-------|-----------|----------------------------|
+| Health Index | **Variational Autoencoder** | Captures non-linear degradation patterns; latent space encodes mechanical health state; reconstruction error is interpretable. PCA is linear and misses sensor interaction effects. |
+| Anomaly Detection | **Ensemble: IF + LSTM-AE + Z-Score** | Isolation Forest handles global density anomalies; LSTM-AE captures temporal drift; Z-Score provides per-sensor attribution. 2-of-3 voting reduces false alarm rate to acceptable industrial levels. |
+| Failure Probability | **XGBoost + Platt Scaling + SHAP** | Native imbalanced class handling; calibrated probabilities (not raw scores); SHAP attribution in every alert so operators understand *why*, not just *what*. |
+| RUL | **Weibull Survival Analysis** | Industry standard (GE, Siemens, aerospace); shape parameter k>1 confirms wear-out failure mode for CNC spindles; confidence intervals included. |
+| Prescriptive | **Deep Q-Network (DQN)** | RL agent learns maintenance policy from simulated cost episodes without hand-coded rules. Reward signal = avoided downtime. Computes 30-day cost exposure per recommended action. |
+| Unified Signal | **Composite Risk (CR)** | Eliminates contradiction between model layers. Single operator-facing score drives alerts, action plan, and all bot displays consistently. |
+
+---
+
+## Bot Interface
+
+Persistent keyboard — no commands to memorize, no dashboard to open.  
+Every button shows live risk icons (🔴🟡🟢) for each machine.
+
+| Button | What it shows |
+|--------|---------------|
+| 🏭 **Fleet Status** | Risk Score for all 3 machines + Failure / Anomaly / Wear breakdown |
+| ⚠️ **Actions** | What to do right now — INSPECT / REPLACE / MONITOR + cost |
+| 📊 **Risk Breakdown** | Component bars (40% Failure · 40% Anomaly · 20% Wear) + top sensors |
+| 📈 **CR Trend** | ASCII chart of Risk Score over last 30 readings with timestamps |
+| 🔬 **Parameters** | Raw sensor readings + cumulative wear % |
+| 📋 **Report** | On-demand shift summary with pending actions and cost exposure |
+| ⚙️ **CR Ranking** | All machines ranked highest risk first |
+| ❓ **Help** | Plain-English explanation of every number and every button |
+
+---
+
+## Automated Alerts
+
+```
+06:00 every day     🏭 Morning Report — Risk overview + pending actions + cost exposure
+14:00 / 22:00       🔄 Shift Change — Anomalies in shift + top priority action
+Real-time           🔴 Risk Alert — CR > 65% · max 1 per machine per 15 min
+```
+
+---
+
+## Dataset
+
+**Source:** CNC machining center production floor simulation  
+**Scope:** 6,000 production cycles · 3 machines · 6 sensor channels · 8% anomaly rate
+
+| Machine | Profile |
+|---|---|
+| CNC-01 | Low degradation — stable operating conditions |
+| CNC-02 | Moderate degradation — mid-life wear indicators |
+| CNC-03 | Accelerated wear — high utilization, replacement pending |
+
+**Sensors:** vibration (mm/s) · spindle temperature (°C) · dimensional deviation (μm) · cutting force (N) · servo current (A) · energy (kWh)
+
+---
+
+## Key Results
+
+| Model | Metric | Result |
+|-------|--------|--------|
+| VAE Health Index | Anomaly separation | Anomalies: score≈0 · Normal: mean=57.9 |
+| Ensemble Anomaly | Recall | **1.00** — zero missed anomalies |
+| Ensemble Anomaly | Precision | 0.48 — acceptable for industrial PdM |
+| XGBoost Failure | AUC | **1.00** — strong multi-sensor class separation |
+| Weibull RUL | Failure mode confirmed | k>1 — wear-out pattern for CNC spindles |
+| DQN Policy | Critical machine | REPLACE ✓ |
+| DQN Policy | Healthy machine | IGNORE ✓ |
+
+---
+
+## Business Value
+
+**Scenario:** 3 CNC machines · $850/hr downtime cost · 8hr MTTR
+
+| Reactive maintenance | ShiftSentinel |
+|---|---|
+| Failure detected after it happens | Risk alert before failure — CR > 65% |
+| $6,800 average unplanned failure cost | $200–1,500 planned intervention |
+| No visibility into remaining life | Weibull RUL with 90% confidence interval |
+| Operator checks dashboard manually | Alert arrives on operator's phone |
+| Maintenance scheduled by calendar | Maintenance triggered by actual machine state |
+
+**30-day cost exposure per critical machine: $8,400–$18,768**
+
+---
+
+## Quick Start
+
+```bash
+# 1. Install dependencies
+pip install -r requirements.txt
+
+# 2. Configure Telegram (.env.example → .env)
+# Add TELEGRAM_TOKEN and TELEGRAM_CHAT_ID
+
+# 3. Train all models (~5 min)
+python main.py --train
+
+# 4. Run
+python main.py          # real-time (60 cycles/hr)
+python main.py --demo   # x10 speed demo
+
+# 5. Smoke test (no Telegram needed)
+python main.py --test
+```
+
+**Get your Telegram credentials:**  
+Token → `@BotFather` → `/newbot`  
+Chat ID → send any message to `@userinfobot`
+
+---
+
+## Notebooks
+
+Each notebook is a standalone technical deep-dive into one model layer:
+
+| Notebook | Content |
+|---|---|
+| `01_EDA_raw_data` | Fleet dataset exploration · sensor correlations · degradation profiles per machine |
+| `02_VAE_health_index` | VAE architecture · latent space visualization · reconstruction error as health signal |
+| `03_anomaly_detection` | IF vs LSTM-AE vs Z-Score comparison · ensemble advantage · false alarm analysis |
+| `04_failure_probability` | XGBoost training · calibration curve · SHAP force plots per sensor |
+| `05_prescriptive_engine` | DQN training · policy analysis · cost sensitivity · RL reward design |
+
 ---
 
 ## Project Structure
 
 ```
 ShiftSentinel/
-├── data/
-│   └── historical/               # CNC fleet historical dataset (6,000 cycles)
+├── data/historical/              # 6,000-cycle fleet dataset
 ├── src/
-│   ├── simulator/
-│   │   └── cnc_generator.py      # CNC cycle stream handler (3 machines, 6 channels)
+│   ├── simulator/cnc_generator.py     # CNC stream (3 machines · 6 sensors)
 │   ├── models/
-│   │   ├── health_index.py       # VAE → health score 0-100
-│   │   ├── anomaly.py            # Ensemble: IF + LSTM-AE + Z-Score
-│   │   ├── failure_prob.py       # XGBoost + SHAP failure probability
-│   │   ├── survival.py           # Weibull RUL survival analysis
-│   │   └── prescriptive.py       # DQN prescriptive engine + cost calculation
+│   │   ├── health_index.py            # VAE health score
+│   │   ├── anomaly.py                 # Ensemble anomaly detector
+│   │   ├── failure_prob.py            # XGBoost + SHAP
+│   │   ├── survival.py                # Weibull RUL
+│   │   └── prescriptive.py            # DQN policy + cost
 │   ├── bot/
-│   │   ├── alerts.py             # Message formatters (Telegram MarkdownV2)
-│   │   ├── commands.py           # Button handlers + keyboard UX
-│   │   └── scheduler.py          # ML pipeline + PTB JobQueue + streaming
+│   │   ├── alerts.py                  # Telegram message formatters
+│   │   ├── commands.py                # Button handlers + keyboard UX
+│   │   └── scheduler.py               # ML pipeline + streaming + JobQueue
 │   └── utils/
-│       ├── config.py             # YAML config + .env loader
-│       └── logger.py             # Rotating file logger
-├── notebooks/
-│   ├── 01_EDA_raw_data.ipynb
-│   ├── 02_VAE_health_index.ipynb
-│   ├── 03_anomaly_detection.ipynb
-│   ├── 04_failure_probability.ipynb
-│   └── 05_prescriptive_engine.ipynb
-├── models/
-│   └── saved/                    # Trained model artifacts (git-ignored)
+│       ├── config.py                  # YAML config + .env loader
+│       └── logger.py                  # Rotating file logger
+├── notebooks/                    # 5 technical deep-dives
+├── models/saved/                 # Trained artifacts (git-ignored)
 ├── main.py                       # CLI entrypoint
 ├── config.yaml                   # All system parameters
-├── requirements.txt
-└── .env.example                  # Template for secrets
+└── .env.example                  # Secrets template
 ```
 
 ---
 
-## Key Technical Results
+## Stack
 
-| Model | Metric | Value |
-|-------|--------|-------|
-| VAE Health Index | Normal vs anomaly separation | Anomalies: score=0 (Critical), Normal: mean=57.9 |
-| Ensemble Anomaly | Recall (no missed anomalies) | **1.00** |
-| Ensemble Anomaly | Precision | 0.48 (acceptable for industrial PdM) |
-| XGBoost Failure | AUC | **1.00** |
-| Weibull RUL | Failure mode | k>1 (wear-out) — confirmed for CNC |
-| DQN Policy | Action for Critical machine | REPLACE (correct) |
-| DQN Policy | Action for Healthy machine | IGNORE (correct) |
-
-> **Note on AUC:** The XGBoost achieves AUC=1.00 due to strong class separation — anomalous
-> cycles exhibit distinct multi-sensor signatures (elevated vibration, cutting force spikes,
-> dimensional deviation) that differ clearly from nominal operation. SHAP explainability
-> operates regardless of AUC and provides per-sensor attribution in every alert.
+Python · PyTorch · XGBoost · SHAP · Lifelines · python-telegram-bot v22 · PTB JobQueue
 
 ---
 
-## Business Value
-
-**Scenario:** 3 CNC machines, $850/hr downtime cost, 8hr MTTR
-
-| Without ShiftSentinel | With ShiftSentinel |
-|----------------------|--------------------|
-| Reactive maintenance | Prescriptive 30-day plan |
-| Failure detected after it happens | Risk alert at CR > 65% |
-| $6,800 average failure cost | $200–1,500 preventive intervention |
-| Unknown remaining useful life | RUL estimate with 90% CI |
-| Manual operator judgment | CR-threshold action plan (INSPECT / REPLACE / MONITOR) |
-
-**30-day cost exposure per critical machine: $8,400–$18,768**  
-**ROI of recommended actions: typically 200–400%**
-
----
-
-## Notebooks Walkthrough
-
-Each notebook explains the technical decisions as if this were a real industrial case:
-
-1. **01_EDA_raw_data** — Explores the 6,000-cycle fleet dataset; feature correlations, anomaly profile, degradation trends per machine
-2. **02_VAE_health_index** — Trains VAE, visualizes latent space, explains reconstruction error as health metric
-3. **03_anomaly_detection** — Compares IF vs LSTM-AE vs Z-Score; shows ensemble advantage
-4. **04_failure_probability** — XGBoost training, calibration curve, SHAP force plots per sensor
-5. **05_prescriptive_engine** — DQN training curves, policy analysis, cost sensitivity
-
----
-
-## About This Project
-
-Built as a portfolio demonstration of end-to-end ML + RL engineering for industrial applications.
-
-**Three learning paradigms in one pipeline:**
-- **Unsupervised** — VAE (health index) + Isolation Forest / LSTM-AE (anomaly detection): no labels needed, learns what "normal" looks like
-- **Supervised** — XGBoost + SHAP (failure probability): calibrated per-sensor risk with full explainability
-- **Reinforcement Learning** — DQN (prescriptive engine): agent learns cost-optimal maintenance policy through simulated episodes, no hand-coded rules
-
-**Additional technical highlights:**
-- Survival analysis (Weibull) for industry-standard RUL estimation with confidence intervals
-- Composite Risk signal unifying all model outputs into a single operator-facing score
-- Production-ready Telegram bot with button-first UX, real-time alerts, and scheduled shift reports
-
-**Stack:** Python · PyTorch · XGBoost · SHAP · Lifelines · python-telegram-bot v22 · PTB JobQueue
-
----
-
-*ShiftSentinel v1.0 | ML Industrial Portfolio*
+*ShiftSentinel v1.0 · ML + RL Industrial Portfolio*  
+*Unsupervised · Supervised · Reinforcement Learning · Survival Analysis · Real-time Alerting*
