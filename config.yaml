@@ -1,0 +1,153 @@
+# ─────────────────────────────────────────────────────────────
+# ShiftSentinel — System Configuration
+# All thresholds are percentile-relative so they work with
+# any dataset scale. Cost values are in USD.
+# ─────────────────────────────────────────────────────────────
+
+project:
+  name: ShiftSentinel
+  version: "1.0.0"
+  description: "Prescriptive Maintenance for CNC Machining Centers"
+
+# ── Data Stream ──────────────────────────────────────────────
+simulator:
+  n_machines: 3
+  machine_ids: ["CNC-01", "CNC-02", "CNC-03"]
+  cycles_per_hour: 60
+  random_seed: 42
+  demo_speedup: 10           # x10 speed for demo mode
+
+  # Degradation profiles per machine (drift rate per 100 cycles)
+  degradation_rates:
+    CNC-01: 0.002            # slow degradation
+    CNC-02: 0.005            # medium
+    CNC-03: 0.010            # fast — will trigger alerts in demo
+
+  # Anomaly injection
+  mtbf_cycles: 500           # Mean Time Between Failures (cycles)
+  anomaly_probability: 0.08  # baseline 8% observed anomaly rate
+  anomaly_severity: 1.5      # multiplier on feature deviation
+
+  # Gaussian noise (std as fraction of mean)
+  noise_levels:
+    vibration_mm_s: 0.05
+    spindle_temp_c: 0.02
+    dim_deviation_um: 0.04
+    cutting_force_n: 0.06
+    servo_current_a: 0.03
+    energy_kwh: 0.04
+
+  # Sensor feature correlations (physical CNC machining relationships)
+  sensor_features:
+    cutting_force_n:
+      base: 850.0
+      vibration_coeff: 120.0   # higher vibration → more force
+    servo_current_a:
+      base: 4.2
+      force_coeff: 0.003       # current scales with force
+    energy_kwh:
+      base: 0.85
+      current_coeff: 0.18      # energy scales with current
+
+# ── Health Index (VAE) ───────────────────────────────────────
+health_index:
+  thresholds:
+    healthy: 70              # score >= 70 → Healthy
+    monitor: 40              # score 40-69 → Monitor
+    # score < 40 → Critical
+  vae:
+    latent_dim: 3
+    hidden_dims: [32, 16]
+    epochs: 100
+    batch_size: 32
+    learning_rate: 0.001
+    reconstruction_error_percentile: 95  # for score normalization
+
+# ── Anomaly Detection ────────────────────────────────────────
+anomaly_detection:
+  ensemble_threshold: 0.5    # fraction of models that must agree
+
+  isolation_forest:
+    contamination: 0.08      # matches known 8% anomaly rate
+    n_estimators: 200
+    random_state: 42
+
+  lstm_autoencoder:
+    sequence_length: 20      # cycles in each input window
+    hidden_units: 64
+    epochs: 50
+    reconstruction_threshold_percentile: 95
+
+  zscore:
+    threshold: 3.0           # sigma threshold for outlier flag
+
+# ── Failure Probability (XGBoost + SHAP) ─────────────────────
+failure_probability:
+  xgboost:
+    n_estimators: 300
+    max_depth: 5
+    learning_rate: 0.05
+    subsample: 0.8
+    random_state: 42
+  calibration: "sigmoid"     # Platt scaling
+  shap_background_samples: 100
+
+# ── Survival Analysis (Weibull RUL) ─────────────────────────
+survival:
+  min_failure_events: 10     # minimum events to fit Weibull
+  confidence_level: 0.90
+  rul_alert_cycles: 100      # alert when RUL < N cycles
+
+# ── Prescriptive Engine (DQN) ────────────────────────────────
+prescriptive:
+  # Decision thresholds (percentile-relative)
+  failure_prob_critical: 0.80
+  failure_prob_monitor: 0.50
+  health_critical: 40
+  drift_cycles_window: 50    # cycles to measure trend
+
+  # DQN hyperparameters
+  dqn:
+    state_dim: 8             # health, 6 probs, rul
+    action_dim: 4            # ignore, monitor, inspect, replace
+    hidden_dims: [64, 32]
+    gamma: 0.95
+    epsilon_start: 1.0
+    epsilon_end: 0.01
+    epsilon_decay: 0.995
+    memory_size: 10000
+    batch_size: 64
+    target_update_freq: 100
+    episodes: 2000
+
+  # Business cost parameters (USD)
+  costs:
+    cost_per_downtime_hour: 850    # $/hr unplanned downtime
+    cost_inspection: 200           # cost of manual inspection
+    cost_replace_component: 1500   # avg component replacement
+    cost_specialist: 400           # per-hour specialist rate
+    lead_time_days: 12             # days to get spare parts
+    mttr_hours: 8                  # mean time to repair (hours)
+
+  # 30-day exposure calculation
+  exposure_window_days: 30
+
+# ── Telegram Bot ─────────────────────────────────────────────
+telegram:
+  # Set TELEGRAM_TOKEN in .env — never hardcode
+  token_env_var: "TELEGRAM_TOKEN"
+  chat_id_env_var: "TELEGRAM_CHAT_ID"
+
+  # Scheduler times (24h format, local timezone)
+  morning_report_time: "06:00"
+  shift_change_times: ["14:00", "22:00"]
+
+  # Alert cooldowns (seconds) — prevent alert spam
+  anomaly_alert_cooldown: 900      # 15 min between risk alerts per machine
+
+# ── Logging ──────────────────────────────────────────────────
+logging:
+  level: "INFO"
+  file: "logs/shiftsentinel.log"
+  max_bytes: 10485760              # 10 MB
+  backup_count: 5

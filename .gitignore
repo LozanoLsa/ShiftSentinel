@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ipynb_checkpoints/
+logs/
+*.log
+data/simulated/*.csv
+models/saved/
+.DS_Store
