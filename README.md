@@ -1,6 +1,6 @@
 # ShiftSentinel
 ### Prescriptive Maintenance for CNC Machining Centers
-*End-to-end ML Industrial Portfolio Project | From sensor signal to Telegram action*
+*End-to-end ML + RL Industrial Portfolio | Unsupervised · Supervised · Reinforcement Learning → Telegram Bot*
 
 ---
 
@@ -70,7 +70,7 @@
 | Anomaly Detection | **Ensemble: IF + LSTM-AE + Z-Score** | Isolation Forest handles global density; LSTM-AE captures temporal drift patterns; Z-Score provides interpretable per-parameter attribution. 2-of-3 voting reduces false alarm rate. |
 | Failure Probability | **XGBoost + Platt Scaling + SHAP** | Handles imbalanced classes natively (scale_pos_weight); calibrated probabilities (not just scores); SHAP gives feature-level attribution for reporting |
 | RUL | **Weibull Survival Analysis** | Industry standard (GE, Siemens, aerospace); shape parameter k>1 confirms wear-out failure mode for CNC; provides CI not just point estimate |
-| Prescriptive | **Deep Q-Network (DQN)** | Learns optimal maintenance policy from cost interactions; computes 30-day downtime cost exposure per action |
+| Prescriptive **(RL)** | **Deep Q-Network (DQN)** | Reinforcement Learning agent trained on simulated maintenance episodes. Learns cost-optimal policy (IGNORE / MONITOR / INSPECT / REPLACE) without hand-coded rules. Reward = avoided downtime cost. Computes 30-day exposure per action. |
 | Unified Signal | **Composite Risk (CR)** | Combines all 3 model outputs into one operator-facing score; eliminates contradiction between layers; drives alerts, Action Plan, and all bot displays |
 
 ---
@@ -278,12 +278,17 @@ Each notebook explains the technical decisions as if this were a real industrial
 
 ## About This Project
 
-Built as a portfolio demonstration of end-to-end ML engineering for industrial applications:
-- Multi-sensor industrial time-series processing (6 channels, 3 machines)
-- Multi-layer ML pipeline (unsupervised + supervised + RL)
-- Survival analysis (industry-standard RUL estimation)
-- Composite Risk signal unifying all model outputs into one operator-facing score
-- Production-ready Telegram bot with button-first UX, scheduled reports, and real-time alerts
+Built as a portfolio demonstration of end-to-end ML + RL engineering for industrial applications.
+
+**Three learning paradigms in one pipeline:**
+- **Unsupervised** — VAE (health index) + Isolation Forest / LSTM-AE (anomaly detection): no labels needed, learns what "normal" looks like
+- **Supervised** — XGBoost + SHAP (failure probability): calibrated per-sensor risk with full explainability
+- **Reinforcement Learning** — DQN (prescriptive engine): agent learns cost-optimal maintenance policy through simulated episodes, no hand-coded rules
+
+**Additional technical highlights:**
+- Survival analysis (Weibull) for industry-standard RUL estimation with confidence intervals
+- Composite Risk signal unifying all model outputs into a single operator-facing score
+- Production-ready Telegram bot with button-first UX, real-time alerts, and scheduled shift reports
 
 **Stack:** Python · PyTorch · XGBoost · SHAP · Lifelines · python-telegram-bot v22 · PTB JobQueue
 
